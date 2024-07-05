@@ -30,7 +30,7 @@
 
 ```c++
 #include "simple_protocol_impl.h"
-#include "SimpleProtocolTpl.h"
+#include "simple_protocol_tpl.h"
 
 SimpleProtocolTpl *protocol = dynamic_cast<SimpleProtocolImpl *>(new SimpleProtocolTpl<1, 1, true, 128, 200>({0xA5, 0xA5})); // 初始化协议解析功能
 ```
@@ -39,7 +39,7 @@ SimpleProtocolTpl *protocol = dynamic_cast<SimpleProtocolImpl *>(new SimpleProto
 
 ```c++
 #include "simple_protocol_impl.h"
-#include "SimpleProtocolTpl.h"
+#include "simple_protocol_tpl.h"
 
 SimpleProtocolTpl *protocol = dynamic_cast<SimpleProtocolImpl *>(new SimpleProtocol({0xA5, 0xA5}, 1, 1, true, 128, 200)); // 初始化协议解析功能
 ```
