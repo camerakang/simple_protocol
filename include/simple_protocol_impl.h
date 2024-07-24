@@ -16,7 +16,7 @@ public:
         BUFFER_EMPTY = 0,      // 缓冲区为空
         BUFFER_INVALID = 1,    // 无效缓冲区，没有可以使用的数据
         BUFFER_TIMEOUT = 2,    // 缓冲区超时，连续一定时间没有接收到数据，但在缓存中有数据
-        BUFFER_BROKEN = 3,     // 一帧数据开关前面有未知意义的缓存
+        BUFFER_BROKEN = 3,     // 一帧数据同步头前面有未知意义的缓存
         BUFFER_NOT_ENOUGH = 4, // 缓冲区长度不足
         LENGTH_NOT_ENOUGH = 5, // 帧长度不足
         LENGTH_ERROR = 6,      // 帧长度错误
@@ -73,6 +73,55 @@ public:
             push_back(data);
         }
         return parse();
+    }
+
+    /// @brief 解析数据包
+    /// @param data 接收到的数据
+    /// @param size 数据大小
+    /// @return 返回解析结果
+    virtual const frame_t parse(const uint8_t *data, size_t size)
+    {
+        if (data && size > 0)
+        {
+            push_back(data, size);
+        }
+        return parse();
+    }
+
+    /// @brief 解析n个数据包
+    /// @param n 需要解析的数据包数量
+    /// @return 返回解析结果，最大返回为n个数据包，最少为0个数据包
+    virtual const std::vector<frame_t> parse_n(size_t n = 2)
+    {
+        std::vector<frame_t> frames;
+        while (n-- > 0)
+        {
+            frame_t frame = parse();
+            if (!need_continue_parse(frame.status))
+            {
+                break;
+            }
+            frames.push_back(frame);
+        }
+        return frames;
+    }
+
+    /// @brief 解析所有数据包
+    /// @return 返回解析结果
+    virtual const std::vector<frame_t> parse_all()
+    {
+        return parse_n(std::numeric_limits<size_t>::max());
+    }
+
+    /// @brief 是否需要继续解析数据
+    /// @param prev_status 上一次解析的数据包的状态
+    /// @return true：需要继续解析数据，false：不需要继续解析数据
+    virtual inline bool need_continue_parse(const FrameStatus &prev_status)
+    {
+        return !(prev_status == FrameStatus::BUFFER_EMPTY ||
+                 prev_status == FrameStatus::BUFFER_INVALID ||
+                 prev_status == FrameStatus::BUFFER_TIMEOUT ||
+                 prev_status == FrameStatus::LENGTH_NOT_ENOUGH);
     }
 
     /// @brief 生成一个数据包
