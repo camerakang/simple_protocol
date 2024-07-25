@@ -97,7 +97,7 @@ public:
         while (n-- > 0)
         {
             frame_t frame = parse();
-            if (!need_continue_parse(frame.status))
+            if (!can_parsed(frame.status))
             {
                 break;
             }
@@ -116,7 +116,7 @@ public:
     /// @brief 是否需要继续解析数据
     /// @param prev_status 上一次解析的数据包的状态
     /// @return true：需要继续解析数据，false：不需要继续解析数据
-    virtual inline bool need_continue_parse(const FrameStatus &prev_status)
+    virtual inline bool can_parsed(const FrameStatus &prev_status)
     {
         return !(prev_status == FrameStatus::BUFFER_EMPTY ||
                  prev_status == FrameStatus::BUFFER_INVALID ||
