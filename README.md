@@ -89,7 +89,7 @@ class SimpleProtocolImpl
     const std::vector<uint8_t> pack(const uint32_t channel, const void *data, const size_t data_len);
     const std::vector<uint8_t> pack(const uint32_t channel, const std::vector<uint8_t> &data);
     const std::vector<uint8_t> pack(const uint32_t channel, const std::string &data);
-    virtual const uint64_t curr_timestemp_ms();
+    virtual const uint64_t curr_timestamp_ms();
     static uint16_t crc16(const void *buffer, size_t buffer_length);
     static uint16_t crc16(const std::vector<uint8_t> &data);
     static uint16_t crc16(const std::vector<uint8_t>::iterator &begin, const std::vector<uint8_t>::iterator &end);

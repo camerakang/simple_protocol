@@ -4,7 +4,7 @@ SimpleProtocol &SimpleProtocol::push_back(const uint8_t *data, size_t size)
 {
     if (__timeout_ms > 0)
     {
-        __prev_update_time_stamp = curr_timestemp_ms();
+        __prev_update_time_stamp = curr_timestamp_ms();
     }
 
     __recv_buffer.insert(__recv_buffer.end(), data, data + size);
@@ -33,7 +33,7 @@ const SimpleProtocol::frame_t SimpleProtocol::parse()
     // 1.2 检查是否超时
     if (__timeout_ms > 0)
     {
-        if (__prev_update_time_stamp + __timeout_ms < curr_timestemp_ms())
+        if (__prev_update_time_stamp + __timeout_ms < curr_timestamp_ms())
         {
             frame_t ret{FrameStatus::BUFFER_TIMEOUT, 0, std::vector<uint8_t>{__recv_buffer.begin(), __recv_buffer.end()}};
             __recv_buffer.clear();
@@ -157,7 +157,7 @@ SimpleProtocol::~SimpleProtocol()
 std::vector<uint8_t> SimpleProtocol::__reinit_recv_buffer_header()
 {
     std::vector<uint8_t> ret{};
-    auto start_it = std::search(__recv_buffer.begin() + 2, __recv_buffer.end(), __sync_header.begin(), __sync_header.end()); // 跳过最前面的同步头搜索
+    auto start_it = std::search(__recv_buffer.begin() + 1, __recv_buffer.end(), __sync_header.begin(), __sync_header.end()); // 跳过最前面的同步头搜索
     if (start_it == __recv_buffer.end())                                                                                     // 没找到新的同步头，清空缓存
     {
         ret.insert(ret.end(), __recv_buffer.begin(), __recv_buffer.end());

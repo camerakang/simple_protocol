@@ -211,7 +211,7 @@ public:
 
     /// @brief 获取当时时间戳
     /// @return 当前时间戳，单位毫秒
-    virtual const uint64_t curr_timestemp_ms()
+    virtual const uint64_t curr_timestamp_ms()
     {
         return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
     }
