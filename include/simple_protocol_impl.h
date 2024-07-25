@@ -42,6 +42,36 @@ public:
         frame_t(FrameStatus status, std::uint32_t channel, std::vector<uint8_t> data) : status(status), channel(channel), data(std::move(data))
         {
         }
+
+        frame_t(const frame_t &&other)
+        {
+            status = other.status;
+            channel = other.channel;
+            data = std::move(other.data);
+        }
+
+        frame_t &operator=(const frame_t &&other)
+        {
+            status = other.status;
+            channel = other.channel;
+            data = std::move(other.data);
+        }
+
+        frame_t(const frame_t &other)
+        {
+            status = other.status;
+            channel = other.channel;
+            data = other.data;
+        }
+
+        frame_t &operator=(const frame_t &other)
+        {
+            status = other.status;
+            channel = other.channel;
+            data = other.data;
+        }
+
+        frame_t() = default;
     };
 
 public:
@@ -88,6 +118,20 @@ public:
         return parse();
     }
 
+    /// @brief 解析数据包，直到解析到一个包可用的数据
+    /// @return 返回解析结果，如果没有接到有可用的数据，将返回最后一次处理时的错误信息
+    virtual const frame_t parse_until_valid()
+    {
+        while (true)
+        {
+            auto frame{parse()};
+            if (frame.status == FrameStatus::VALID || !can_parsed(frame.status))
+            {
+                return frame;
+            }
+        }
+    }
+
     /// @brief 解析n个数据包
     /// @param n 需要解析的数据包数量
     /// @return 返回解析结果，最大返回为n个数据包，最少为0个数据包
@@ -97,7 +141,7 @@ public:
         while (n-- > 0)
         {
             frame_t frame = parse();
-            if (!need_continue_parse(frame.status))
+            if (!can_parsed(frame.status))
             {
                 break;
             }
@@ -116,11 +160,12 @@ public:
     /// @brief 是否需要继续解析数据
     /// @param prev_status 上一次解析的数据包的状态
     /// @return true：需要继续解析数据，false：不需要继续解析数据
-    virtual inline bool need_continue_parse(const FrameStatus &prev_status)
+    virtual inline bool can_parsed(const FrameStatus &prev_status)
     {
         return !(prev_status == FrameStatus::BUFFER_EMPTY ||
                  prev_status == FrameStatus::BUFFER_INVALID ||
                  prev_status == FrameStatus::BUFFER_TIMEOUT ||
+                 prev_status == FrameStatus::BUFFER_NOT_ENOUGH ||
                  prev_status == FrameStatus::LENGTH_NOT_ENOUGH);
     }
 
