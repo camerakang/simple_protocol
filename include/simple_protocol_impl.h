@@ -203,7 +203,6 @@ public:
         }
 
         /// @brief 获取数据
-        /// @param just_view 如果为true，将不会增加crc校验数据，反之将会增加校验数据，默认会自动增加crc校验，再返回数据
         /// @return 已经写入数据的对象
         std::vector<uint8_t> &data()
         {
