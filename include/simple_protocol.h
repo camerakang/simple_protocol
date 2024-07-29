@@ -45,6 +45,8 @@ public:
 
     const std::vector<uint8_t> pack(const void *data, const size_t data_len, const uint32_t channel = 1) override;
 
+    packer_t make_packer(const uint32_t channel, const size_t data_len = 16) override;
+
     SimpleProtocol() = delete;
 
     /// @brief 构造函数

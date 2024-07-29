@@ -6,6 +6,7 @@
 #include <type_traits>
 #include <string>
 #include <chrono>
+#include <array>
 
 class SimpleProtocolImpl
 {
@@ -74,6 +75,157 @@ public:
         }
 
         frame_t() = default;
+    };
+
+    /// @brief 打包器对象，提供给使用者更方面的进行数据打包
+    struct packer_t
+    {
+    public:
+        packer_t() = delete;
+        packer_t(const std::vector<uint8_t> sync_header,
+                 uint32_t channel, uint32_t channel_size,
+                 size_t size,
+                 bool crc_enable) : __need_crc16(crc_enable)
+        {
+            __data.reserve(size);
+            __data.insert(__data.end(), sync_header.begin(), sync_header.end()); // 写入同步头
+            this->push_back(&channel, channel_size);                             // 写入通道号
+            __sync_header_size = sync_header.size();
+        }
+
+        packer_t(const packer_t &other) : __data(other.__data) {}
+
+        packer_t(const packer_t &&other) : __data(std::move(other.__data)) {}
+
+        packer_t &operator=(const packer_t &other)
+        {
+            __data = other.__data;
+            return *this;
+        }
+
+        packer_t &operator=(const packer_t &&other)
+        {
+            __data = std::move(other.__data);
+            return *this;
+        }
+
+        packer_t &operator=(const std::vector<uint8_t> &data)
+        {
+            __data = data;
+            return *this;
+        }
+
+        packer_t &operator=(const std::vector<uint8_t> &&data)
+        {
+            __data = std::move(data);
+            return *this;
+        }
+
+        /// @brief 写入数据
+        /// @param data 数据
+        /// @param size 数据大小
+        /// @return (packer_t &)*this
+        packer_t &push_back(const void *data, uint32_t size)
+        {
+            __data.insert(__data.end(),
+                          reinterpret_cast<const uint8_t *>(data),
+                          reinterpret_cast<const uint8_t *>(data) + size);
+            return *this;
+        }
+
+        /// @brief 写入数据
+        /// @param data 数据(uint8_t)
+        /// @return (packer_t &)*this
+        packer_t &push_back(const uint8_t data)
+        {
+            __data.push_back(data);
+            return *this;
+        }
+
+        /// @brief 写入数据
+        /// @param data 数据(uint16_t)
+        /// @return (packer_t &)*this
+        packer_t &push_back(const uint16_t data)
+        {
+            __data.insert(__data.end(),
+                          reinterpret_cast<const uint8_t *>(&data),
+                          reinterpret_cast<const uint8_t *>(&data) + 2);
+            return *this;
+        }
+
+        /// @brief 写入数据
+        /// @param data 数据(uint32_t)
+        /// @return (packer_t &)*this
+        packer_t &push_back(const uint32_t data)
+        {
+            __data.insert(__data.end(),
+                          reinterpret_cast<const uint8_t *>(&data),
+                          reinterpret_cast<const uint8_t *>(&data) + 4);
+            return *this;
+        }
+
+        /// @brief 写入数据
+        /// @param data 数据(std::vector<uint8_t>)
+        /// @return (packer_t &)*this
+        packer_t &push_back(const std::vector<uint8_t> &data)
+        {
+            __data.insert(__data.end(), data.begin(), data.end());
+            return *this;
+        }
+
+        /// @brief 写入数据
+        /// @param arra 标准库中的数据
+        /// @return (packer_t &)*this
+        template <typename ARR_DATA_TYPE, size_t ARR_LEN>
+        packer_t &push_back(const std::array<ARR_DATA_TYPE, ARR_LEN> arr)
+        {
+            __data.insert(__data.end(),
+                          reinterpret_cast<const uint8_t *>(arr.data()),
+                          reinterpret_cast<const uint8_t *>(arr.data() + ARR_LEN));
+            return *this;
+        }
+
+        /// @brief 写入数据
+        /// @tparam T 写入的数据类型
+        /// @param data 数据
+        /// @return (packer_t &)*this
+        template <typename T>
+        packer_t &push_back(const T &data)
+        {
+            return push_back(reinterpret_cast<const uint8_t *>(&data), sizeof(T));
+        }
+
+        /// @brief 获取数据
+        /// @return 已经写入数据的对象
+        std::vector<uint8_t> &operator()()
+        {
+            return data();
+        }
+
+        /// @brief 获取数据
+        /// @param just_view 如果为true，将不会增加crc校验数据，反之将会增加校验数据，默认会自动增加crc校验，再返回数据
+        /// @return 已经写入数据的对象
+        std::vector<uint8_t> &data()
+        {
+            return __data;
+        }
+
+        /// @brief 生成打包数据
+        /// @return 打包后的数据，会根据是否有crc校验自动添加crc校验数据
+        packer_t &end_pack()
+        {
+            if (__need_crc16)
+            {
+                auto crc{crc16(__data.begin() + __sync_header_size, __data.end())};
+                __data.insert(__data.end(), (uint8_t *)&crc, (uint8_t *)&crc + 2);
+            }
+            return *this;
+        }
+
+    private:
+        std::vector<uint8_t> __data{}; // 缓存区
+        size_t __sync_header_size{2};  // 同步头大小
+        bool __need_crc16{true};       // 是否需要校验
     };
 
 public:
@@ -179,9 +331,18 @@ public:
     /// @note 打包后的数据包含：同步头、长度信息、通道信息、数据、CRC16
     virtual const std::vector<uint8_t> pack(const void *data, const size_t data_len, const uint32_t channel) = 0;
 
+    /// @brief 打包器生成器
+    /// @param channel 发送数据的通道
+    /// @param data_len 数据长度，默认16
+    /// @return 打包器对象
+    virtual packer_t make_packer(const uint32_t channel, const size_t data_len = 16) = 0;
+
     /// @brief 判断当前缓存是否为空
     /// @return 返回当前缓存是否为空
-    virtual bool buffer_is_empty() const { return false; }
+    virtual bool buffer_is_empty() const
+    {
+        return false;
+    }
 
     /// @brief 清空缓存区域
     virtual void buffer_flush() {};

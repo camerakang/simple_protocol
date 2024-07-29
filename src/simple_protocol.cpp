@@ -134,6 +134,14 @@ const std::vector<uint8_t> SimpleProtocol::pack(const void *data, const size_t d
     return ret;
 }
 
+SimpleProtocol::packer_t SimpleProtocol::make_packer(const uint32_t channel, const size_t data_len)
+{
+    return packer_t(__sync_header,
+                    channel, __channel_size,
+                    __sync_header_size + __frame_len_size + __channel_size + __crc16_size + data_len,
+                    __en_crc);
+}
+
 SimpleProtocol::SimpleProtocol(std::vector<uint8_t> sync_header,
                                const uint8_t data_len_size,
                                const uint8_t channel_size,
