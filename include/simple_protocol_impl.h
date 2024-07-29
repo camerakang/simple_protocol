@@ -55,6 +55,7 @@ public:
             status = other.status;
             channel = other.channel;
             data = std::move(other.data);
+            return *this;
         }
 
         frame_t(const frame_t &other)
@@ -69,6 +70,7 @@ public:
             status = other.status;
             channel = other.channel;
             data = other.data;
+            return *this;
         }
 
         frame_t() = default;
