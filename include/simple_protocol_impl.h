@@ -84,13 +84,19 @@ public:
         packer_t() = delete;
         packer_t(const std::vector<uint8_t> sync_header,
                  uint32_t channel, uint32_t channel_size,
+                 uint32_t data_len_size,
                  size_t size,
                  bool crc_enable) : __need_crc16(crc_enable)
         {
             __data.reserve(size);
             __data.insert(__data.end(), sync_header.begin(), sync_header.end()); // 写入同步头
-            this->push_back(&channel, channel_size);                             // 写入通道号
+            for (size_t i = 0; i < data_len_size; ++i)
+            {
+                __data.push_back(0); // 写入数据长度
+            }
+            this->push_back(&channel, channel_size); // 写入通道号
             __sync_header_size = sync_header.size();
+            __data_len_size = data_len_size;
         }
 
         packer_t(const packer_t &other) : __data(other.__data) {}
@@ -218,12 +224,15 @@ public:
                 auto crc{crc16(__data.begin() + __sync_header_size, __data.end())};
                 __data.insert(__data.end(), (uint8_t *)&crc, (uint8_t *)&crc + 2);
             }
+            auto data_len{__data.size() - __sync_header_size - __data_len_size};
+            std::copy((uint8_t *)&data_len, (uint8_t *)&data_len + __data_len_size, __data.begin() + __sync_header_size);
             return *this;
         }
 
     private:
         std::vector<uint8_t> __data{}; // 缓存区
         size_t __sync_header_size{2};  // 同步头大小
+        size_t __data_len_size{1};     // 数据长度大小
         bool __need_crc16{true};       // 是否需要校验
     };
 

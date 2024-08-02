@@ -178,7 +178,7 @@ public:
     packer_t make_packer(const uint32_t channel, const size_t data_len = 16) override
     {
         return packer_t(__sync_header,
-                        channel, __channel_size,
+                        channel, __channel_size, __data_len_size,
                         __sync_header_size + __frame_len_size + __channel_size + __crc16_size + data_len,
                         _EN_CRC);
     }
