@@ -9,6 +9,60 @@
 #include <array>
 #include <cstring>
 
+#define SMP_PROTOCOL_TIMESTAMP_NULL 0      // 不支持时间戳
+#define SMP_PROTOCOL_TIMESTAMP_STD_CPP 1   // 使用std::chrono::system_clock::now()获取时间戳
+#define SMP_PROTOCOL_TIMESTAMP_ARDUINO 2   // 使用millis()获取时间戳
+#define SMP_PROTOCOL_TIMESTAMP_FREERTOS 3  // 使用get_tick_count()获取时间戳
+#define SMP_PROTOCOL_TIMESTAMP_STM32_HAL 4 // 使用HAL_GetTick()获取时间戳
+
+// 时间戳函数
+#ifndef SMP_PROTOCOL_TIMESTAMP_FUNC
+#define SMP_PROTOCOL_TIMESTAMP_FUNC SMP_PROTOCOL_TIMESTAMP_STD_CPP
+#endif
+
+#if SMP_PROTOCOL_TIMESTAMP_FUNC == SMP_PROTOCOL_TIMESTAMP_ARDUINO
+#include <Arduino.h>
+#elif SMP_PROTOCOL_TIMESTAMP_FUNC == SMP_PROTOCOL_TIMESTAMP_FREERTOS
+#include "FreeRTOS.h"
+#include "task.h"
+#elif SMP_PROTOCOL_TIMESTAMP_FUNC == SMP_PROTOCOL_TIMESTAMP_STM32_HAL
+#if defined(STM32F0xx)
+#include "stm32f0xx_hal.h"
+#elif defined(STM32F1xx)
+#include "stm32f1xx_hal.h"
+#elif defined(STM32F2xx)
+#include "stm32f2xx_hal.h"
+#elif defined(STM32F3xx)
+#include "stm32f3xx_hal.h"
+#elif defined(STM32F4xx)
+#include "stm32f4xx_hal.h"
+#elif defined(STM32F7xx)
+#include "stm32f7xx_hal.h"
+#elif defined(STM32G0xx)
+#include "stm32g0xx_hal.h"
+#elif defined(STM32G4xx)
+#include "stm32g4xx_hal.h"
+#elif defined(STM32H7xx)
+#include "stm32h7xx_hal.h"
+#elif defined(STM32L0xx)
+#include "stm32l0xx_hal.h"
+#elif defined(STM32L1xx)
+#include "stm32l1xx_hal.h"
+#elif defined(STM32L4xx)
+#include "stm32l4xx_hal.h"
+#elif defined(STM32L5xx)
+#include "stm32l5xx_hal.h"
+#elif defined(STM32U5xx)
+#include "stm32u5xx_hal.h"
+#elif defined(STM32WBxx)
+#include "stm32wbxx_hal.h"
+#elif defined(STM32WLxx)
+#include "stm32wlxx_hal.h"
+#else
+#error "Unsupported STM32 series"
+#endif
+#endif
+
 class SimpleProtocolImpl
 {
 public:
@@ -389,7 +443,17 @@ public:
     /// @return 当前时间戳，单位毫秒
     virtual const uint64_t curr_timestamp_ms()
     {
+#if SMP_PROTOCOL_TIMESTAMP_FUNC == SMP_PROTOCOL_TIMESTAMP_STD_CPP
         return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+#elif SMP_PROTOCOL_TIMESTAMP_FUNC == SMP_PROTOCOL_TIMESTAMP_ARDUINO
+        return millis();
+#elif SMP_PROTOCOL_TIMESTAMP_FUNC == SMP_PROTOCOL_TIMESTAMP_FREERTOS
+        return xTaskGetTickCount();
+#elif SMP_PROTOCOL_TIMESTAMP_FUNC == SMP_PROTOCOL_TIMESTAMP_STM32_HAL
+        return HAL_GetTick();
+#else
+        return 0;
+#endif
     }
 
     SimpleProtocolImpl() = default;
