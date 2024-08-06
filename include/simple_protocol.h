@@ -7,7 +7,6 @@
 #include <queue>
 #include <algorithm>
 #include <array>
-#include <cstring>
 
 #include "simple_protocol_impl.h"
 

@@ -7,6 +7,7 @@
 #include <string>
 #include <chrono>
 #include <array>
+#include <cstring>
 
 class SimpleProtocolImpl
 {
