@@ -150,7 +150,7 @@ SimpleProtocol::SimpleProtocol(std::vector<uint8_t> sync_header,
                                const uint32_t timeout_ms)
     : __sync_header(std::move(sync_header)),
       __data_len_size(data_len_size > 4 ? 4 : data_len_size),
-      __channel_size(channel_size > 2 ? 2 : channel_size),
+      __channel_size(channel_size > 4 ? 4 : channel_size),
       __en_crc(en_crc),
       __max_frame_len(max_frame_len),
       __timeout_ms(timeout_ms)
