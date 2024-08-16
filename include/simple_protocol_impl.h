@@ -274,7 +274,7 @@ public:
         /// @return 打包后的数据，会根据是否有crc校验自动添加crc校验数据
         packer_t &end_pack()
         {
-            uint32_t data_len{__data.size() - __sync_header_size - __data_len_size};
+            size_t data_len{__data.size() - __sync_header_size - __data_len_size};
             if (__need_crc16)
             {
                 data_len += 2;
@@ -282,7 +282,7 @@ public:
             std::copy((uint8_t *)&data_len, (uint8_t *)&data_len + __data_len_size, __data.begin() + __sync_header_size);
             if (__need_crc16)
             {
-                auto crc{crc16(__data.begin() + __sync_header_size, __data.end())};
+                auto crc{ crc16(*&__data.begin() + __sync_header_size, *&__data.end()) };
                 __data.insert(__data.end(), (uint8_t *)&crc, (uint8_t *)&crc + 2);
             }
             return *this;
