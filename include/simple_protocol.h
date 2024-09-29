@@ -20,8 +20,8 @@ class SimpleProtocol : public SimpleProtocolImpl
 private:
     const std::vector<uint8_t> __sync_header;
     const uint32_t __sync_header_size{static_cast<uint32_t>(__sync_header.size())}; // 同步头长度
-    const uint32_t __channel_size;                                                  // 同步通道长度
     const uint32_t __data_len_size;                                                 // 数据长度长度
+    const uint32_t __channel_size;                                                  // 同步通道长度
     const uint32_t __frame_len_size{__data_len_size};                               // 帧长度长度
     const bool __en_crc;                                                            // 是否启用CRC校验
     const uint32_t __max_frame_len;                                                 // 最大帧长度
