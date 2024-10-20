@@ -95,6 +95,13 @@ public:
             return std::string{data.begin(), data.end()};
         }
 
+        /// @brief 判断当前帧是否有效
+        /// @return true: 有效，false: 无效
+        bool is_valid() const
+        {
+            return status == FrameStatus::VALID;
+        }
+
         frame_t(FrameStatus status, std::uint32_t channel, std::vector<uint8_t> data) : status(status), channel(channel), data(std::move(data))
         {
         }
