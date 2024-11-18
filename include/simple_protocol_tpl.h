@@ -1,12 +1,8 @@
 #ifndef __SAMPLE_PROTOCOL_TPL_H__
 #define __SAMPLE_PROTOCOL_TPL_H__
 
-#include <string>
 #include <cstdint>
 #include <vector>
-#include <queue>
-#include <algorithm>
-#include <array>
 
 #include "simple_protocol_impl.h"
 
@@ -113,7 +109,8 @@ public:
         memcpy(&length, &__recv_buffer[__sync_header_size], __frame_len_size);
 
         // 3.2 检查长度是否足够，如果不够长，返回，等待下次处理
-        if (__recv_buffer.size() < __sync_header_size + __data_len_size + length)
+        if (__recv_buffer.size() < __sync_header_size + __data_len_size + length ||
+            length < __channel_size + __crc16_size)
         {
             return {FrameStatus::LENGTH_NOT_ENOUGH, 0, {}};
         }

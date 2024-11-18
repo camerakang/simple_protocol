@@ -1,4 +1,5 @@
 #include "simple_protocol.h"
+#include <algorithm>
 
 SimpleProtocol &SimpleProtocol::push_back(const uint8_t *data, size_t size)
 {
@@ -72,7 +73,8 @@ const SimpleProtocol::frame_t SimpleProtocol::parse()
     memcpy(&length, &__recv_buffer[__sync_header_size], __frame_len_size);
 
     // 3.2 检查长度是否足够，如果不够长，返回，等待下次处理
-    if (__recv_buffer.size() < __sync_header_size + __data_len_size + length)
+    if (__recv_buffer.size() < __sync_header_size + __data_len_size + length ||
+        length < __channel_size + __crc16_size)
     {
         return {FrameStatus::LENGTH_NOT_ENOUGH, 0, {}};
     }
