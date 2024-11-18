@@ -81,6 +81,38 @@ public:
         VALID = 9,             // 帧有效
     };
 
+    /// @brief 获取状态字符串
+    /// @param status 状态
+    /// @return 状态字符串
+    static std::string status_str(FrameStatus status)
+    {
+        switch (status)
+        {
+        case FrameStatus::BUFFER_EMPTY:
+            return "BUFFER_EMPTY";
+        case FrameStatus::BUFFER_INVALID:
+            return "BUFFER_INVALID";
+        case FrameStatus::BUFFER_TIMEOUT:
+            return "BUFFER_TIMEOUT";
+        case FrameStatus::BUFFER_BROKEN:
+            return "BUFFER_BROKEN";
+        case FrameStatus::BUFFER_NOT_ENOUGH:
+            return "BUFFER_NOT_ENOUGH";
+        case FrameStatus::LENGTH_NOT_ENOUGH:
+            return "LENGTH_NOT_ENOUGH";
+        case FrameStatus::LENGTH_ERROR:
+            return "LENGTH_ERROR";
+        case FrameStatus::CRC_ERROR:
+            return "CRC_ERROR";
+        case FrameStatus::INVALID:
+            return "INVALID";
+        [[likely]] case FrameStatus::VALID:
+            return "VALID";
+        default:
+            return "UNKNOWN";
+        }
+    }
+
     /// @brief 解析出来的一帧数据
     struct frame_t
     {
@@ -289,7 +321,7 @@ public:
             std::copy((uint8_t *)&data_len, (uint8_t *)&data_len + __data_len_size, __data.begin() + __sync_header_size);
             if (__need_crc16)
             {
-                auto crc{ crc16(__data.begin() + __sync_header_size, __data.end()) };
+                auto crc{crc16(__data.begin() + __sync_header_size, __data.end())};
                 __data.insert(__data.end(), (uint8_t *)&crc, (uint8_t *)&crc + 2);
             }
             return *this;
