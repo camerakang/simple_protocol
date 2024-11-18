@@ -1,12 +1,8 @@
 #ifndef __SAMPLE_PROTOCOL_H__
 #define __SAMPLE_PROTOCOL_H__
 
-#include <string>
 #include <cstdint>
 #include <vector>
-#include <queue>
-#include <algorithm>
-#include <array>
 
 #include "simple_protocol_impl.h"
 
