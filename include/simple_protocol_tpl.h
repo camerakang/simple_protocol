@@ -35,7 +35,7 @@ private:
 
     std::vector<uint8_t> __recv_buffer; // 接收数据的缓存
 
-    uint64_t __prev_update_time_stamp{0}; // 上一次更新时间戳
+    int64_t __prev_update_time_stamp{0}; // 上一次更新时间戳
 public:
     SimpleProtocolTpl &push_back(const uint8_t *data, size_t size) override
     {

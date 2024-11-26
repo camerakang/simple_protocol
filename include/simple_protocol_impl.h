@@ -480,10 +480,11 @@ public:
 
     /// @brief 获取当时时间戳
     /// @return 当前时间戳，单位毫秒
-    virtual const uint64_t curr_timestamp_ms()
+    virtual const int64_t curr_timestamp_ms()
     {
 #if SMP_PROTOCOL_TIMESTAMP_FUNC == SMP_PROTOCOL_TIMESTAMP_STD_CPP
-        return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+        return std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::system_clock::now().time_since_epoch()).count();
 #elif SMP_PROTOCOL_TIMESTAMP_FUNC == SMP_PROTOCOL_TIMESTAMP_ARDUINO
         return millis();
 #elif SMP_PROTOCOL_TIMESTAMP_FUNC == SMP_PROTOCOL_TIMESTAMP_FREERTOS
