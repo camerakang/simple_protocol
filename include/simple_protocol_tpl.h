@@ -109,14 +109,14 @@ public:
         memcpy(&length, &__recv_buffer[__sync_header_size], __frame_len_size);
 
         // 3.2 检查长度是否足够，如果不够长，返回，等待下次处理
-        if (__recv_buffer.size() < __sync_header_size + __data_len_size + length ||
-            length < __channel_size + __crc16_size)
+        if (__recv_buffer.size() < __sync_header_size + __data_len_size + length)
         {
             return {FrameStatus::LENGTH_NOT_ENOUGH, 0, {}};
         }
 
         // 3.3 处理长度异常（如果超出理论最大值）
-        if (length > (_MAX_FRAME_LEN - (__sync_header_size + __data_len_size)))
+        if (length > (_MAX_FRAME_LEN - (__sync_header_size + __data_len_size))||
+            length < __channel_size + __crc16_size)
         {
             return {FrameStatus::LENGTH_ERROR, 0, __reinit_recv_buffer_header()};
         }
