@@ -168,7 +168,8 @@ public:
             return *this;
         }
 
-        frame_t() = default;
+        frame_t():frame_t(FrameStatus::INVALID,-1,{}){
+        }
     };
 
     /// @brief 打包器对象，提供给使用者更方面的进行数据打包
