@@ -1,75 +1,60 @@
-#ifndef __SIMPLE_PROTOCOL_BUFFER__
-#define __SIMPLE_PROTOCOL_BUFFER__
+#ifndef __SDP_RING_BUFFER_H__
+#define __SDP_RING_BUFFER_H__
 
 #include <stdint.h>
 #include <cstddef>
 #include <type_traits>
 #include <vector>
 #include <cstring>
+#include <algorithm>
 
-class SimpleProtocolBuffer
+class SDPRingBuffer
 {
 public:
     class Iterator;
     friend class Iterator;
 
-    typedef uint8_t value_type;             // 数据类型
-    typedef size_t size_type;               // 容量类型
-    typedef size_t index_type;              // 索引类型
-    typedef uint8_t &reference;             // 数据引用类型
-    typedef const uint8_t &const_reference; // 数据常量引用类型
-    typedef uint8_t *pointer;               // 数据指针类型
-    typedef const uint8_t *const_pointer;   // 数据常量指针类型
+    using value_type = uint8_t;
+    using size_type = size_t;
+    using index_type = size_t;
+    using reference = uint8_t &;
+    using const_reference = const uint8_t &;
+    using pointer = uint8_t *;
+    using const_pointer = const uint8_t *;
 
-    using iterator = class Iterator;
+    using iterator = Iterator;
 
-    SimpleProtocolBuffer() = default;
+    SDPRingBuffer() = default;
 
-    SimpleProtocolBuffer(size_type max_size)
+    SDPRingBuffer(size_type max_size)
     {
         resize(max_size);
     }
 
-    virtual ~SimpleProtocolBuffer()
+    virtual ~SDPRingBuffer()
     {
-        if (__buf)
-        {
-            delete[] __buf;
-        }
+        delete[] __buf;
     }
 
-    /// @brief 初始化
-    /// @param max_size 最大缓冲区大小
+    /// @brief 重新设置缓冲区大小
+    /// @param max_size 目标大小
     void resize(size_type max_size)
     {
-        if (!__is_power_of_two(__capacity))
+        if (!__is_power_of_two(max_size))
         {
-            __capacity = __roundup_power_of_two(__capacity);
+            max_size = __roundup_power_of_two(max_size);
         }
 
-        // 容量不变，清空数据
-        if (__buf && max_size == __capacity)
-        {
-            __tail = 0;
-            __head = 0;
-            return;
-        }
-
-        // 重新分配内存
-        if (__buf)
-        {
-            delete[] __buf;
-            __buf = nullptr;
-        }
-
-        __buf = new value_type[__capacity];
+        delete[] __buf;
+        __buf = new value_type[max_size];
+        __capacity = max_size;
         __size_end_pos = __capacity - 1;
         __tail = 0;
         __head = 0;
     }
 
     /// @brief 读取当前的缓存区域容量
-    /// @return 数据最大长度，如果需要得到相关的字节数量，需要再乘以数据类型对应的字节长度
+    /// @return 返回当前缓冲区容量，以字节为单位
     inline const size_type capacity() const
     {
         return __capacity;
@@ -90,25 +75,32 @@ public:
     }
 
     /// @brief 查询当前的数据长度
-    /// @return 数据长度
+    /// @return 数据长度，以字节为单位
     inline const size_type size() const
     {
         return __tail - __head;
     }
 
     /// @brief 查询可以使用的缓存长度
-    /// @return 可用缓存长度
+    /// @return 可用缓存长度，以字节为单位
     inline const size_type remain() const
     {
-        return __capacity - __tail + __head;
+        return __capacity - (__tail - __head);
+    }
+
+    /// @brief 清空当前的缓存
+    void clear()
+    {
+        __head = __tail;
     }
 
     /// @brief 向缓存的尾部增加数据
     /// @param data 数据源地址
     /// @param sz 数据长度
     /// @return 是否成功
-    const bool push_back(std::vector<value_type> &data, const size_type sz)
+    const bool push_back(const std::vector<value_type> &data)
     {
+        size_type sz = data.size();
         if (sz > remain())
         {
             return false;
@@ -120,6 +112,59 @@ public:
         std::copy(data.begin() + i, data.begin() + sz, __buf + __head_pos() + i);
 
         __tail += sz;
+
+        return true;
+    }
+
+    /// @brief 向缓存的尾部增加数据
+    /// @param pos 插入位置
+    /// @param data 数据源地址
+    bool insert(size_type pos, const std::vector<value_type> &data)
+    {
+        size_type data_size = data.size();
+
+        // 检查插入位置的有效性
+        if (pos > size())
+        {
+            return false;
+        }
+
+        // 检查是否有足够的空间
+        if (data_size > remain())
+        {
+            return false;
+        }
+
+        size_type tail_pos = __tail_pos();
+        size_type head_pos = __head_pos();
+        size_type insert_pos = (__head + pos) & __size_end_pos; // 计算插入位置
+
+        // 需要移动数据
+        if (data_size + size() > __capacity)
+        {
+            return false; // 不应该到达这里，因为之前已经检查了 remain()
+        }
+
+        // 移动数据以腾出空间
+        if (insert_pos < tail_pos)
+        {
+            // 直接在同一块内存中移动
+            size_type move_size = tail_pos - insert_pos;
+            std::memmove(__buf + insert_pos + data_size, __buf + insert_pos, move_size);
+        }
+        else
+        {
+            // 将尾部数据移动到开始位置
+            size_type move_size = __capacity - insert_pos;
+            std::memmove(__buf + insert_pos + data_size, __buf + insert_pos, move_size);
+            std::memmove(__buf, __buf + insert_pos, tail_pos - insert_pos);
+        }
+
+        // 复制数据到指定位置
+        std::copy(data.begin(), data.end(), __buf + insert_pos);
+
+        // 更新尾指针
+        __tail += data_size;
 
         return true;
     }
@@ -140,8 +185,8 @@ public:
         }
 
         size_type i = std::min(sz, __capacity - __head_pos());
-        memcpy(data, __buf + __head_pos(), i);
-        memcpy(data + i, __buf, sz - i);
+        std::memcpy(data, __buf + __head_pos(), i);
+        std::memcpy(data + i, __buf, sz - i);
 
         __head += sz;
         return sz;
@@ -154,7 +199,7 @@ public:
     {
         if (is_empty())
         {
-            return std::vector<value_type>();
+            return {};
         }
         if (sz > size())
         {
@@ -162,11 +207,11 @@ public:
         }
 
         std::vector<value_type> vec_data;
+        vec_data.reserve(sz);
 
         size_type i = std::min(sz, __capacity - __head_pos());
-
-        std::copy(__buf + __head_pos(), __buf + __head_pos() + i, vec_data.end());
-        std::copy(__buf, __buf + sz - i, vec_data.end());
+        vec_data.insert(vec_data.end(), __buf + __head_pos(), __buf + __head_pos() + i);
+        vec_data.insert(vec_data.end(), __buf, __buf + sz - i);
 
         __head += sz;
         return vec_data;
@@ -175,7 +220,7 @@ public:
     /// @brief 从head开始读取1个数据，不会删除数据
     /// @param pos 需要读取数据的起始位置
     /// @return 返回读取的数据，如果为空，则表示没有数据可读取
-    value_type read(size_type pos)
+    value_type read(size_type pos) const
     {
         return __buf[__mod(pos + __head)];
     }
@@ -184,11 +229,11 @@ public:
     /// @param start_pos 需要读取数据的起始位置
     /// @param sz 需要读取的数据个数
     /// @return 返回读取的数据，如果为空，则表示没有数据可读取
-    std::vector<value_type> read(size_type start_pos, size_type sz)
+    std::vector<value_type> read(size_type start_pos, size_type sz) const
     {
         if (!sz || is_empty())
         {
-            return std::vector<value_type>();
+            return {};
         }
         if (sz > size() - start_pos)
         {
@@ -200,8 +245,8 @@ public:
 
         auto tmp_head_pos = __mod(__head + start_pos);
         size_type i = std::min(sz, __capacity - tmp_head_pos);
-        std::copy(__buf + tmp_head_pos, __buf + tmp_head_pos + i, vec_data.end());
-        std::copy(__buf, __buf + sz - i, vec_data.end());
+        vec_data.insert(vec_data.end(), __buf + tmp_head_pos, __buf + tmp_head_pos + i);
+        vec_data.insert(vec_data.end(), __buf, __buf + sz - i);
 
         return vec_data;
     }
@@ -249,81 +294,47 @@ public:
     class Iterator
     {
     public:
-        explicit Iterator(SimpleProtocolBuffer *ptr, index_type pos) : obj_ptr(ptr), pos_idx{pos} {}
+        explicit Iterator(SDPRingBuffer *ptr, index_type pos) : obj_ptr(ptr), pos_idx(pos) {}
 
-        /// @brief 重载解引用运算符
-        /// @return 返回指定位置的值的引用
         reference operator*()
         {
             return obj_ptr->__buf[pos_idx];
         }
 
-        /// @brief 重载箭头运算符
-        /// @return 返回指定位置的值的引用
         pointer operator->()
         {
             return &obj_ptr->__buf[pos_idx];
         }
 
-        /// @brief 前缀自增运算符
-        /// @return 返回指定位置的值的引用
         Iterator &operator++()
         {
             ++pos_idx;
             return *this;
         }
 
-        /// @brief 后缀自增运算符
-        /// @return 返回指定位置的值的引用
         Iterator operator++(int)
         {
+            Iterator temp = *this;
             ++pos_idx;
-            return *this;
+            return temp;
         }
 
-        /// @brief 随机访问支持
-        /// @param n 随机访问的位置
-        /// @return 返回指定位置的值的引用
         Iterator operator+(ptrdiff_t n) const
         {
             return Iterator(obj_ptr, pos_idx + n);
         }
 
-        /// @brief 加法赋值运算符
-        /// @param n 随机访问的位置
-        /// @return 返回指定位置的值的引用
         Iterator &operator+=(ptrdiff_t n)
         {
             pos_idx += n;
             return *this;
         }
 
-        /// @brief 减法运算符
-        /// @param n 随机访问的位置
-        /// @return 返回指定位置的值的引用
-        Iterator operator-(ptrdiff_t n) const
-        {
-            return Iterator(obj_ptr, pos_idx - n);
-        }
-
-        /// @brief 减法赋值运算符
-        /// @param n 随机访问的位置
-        /// @return 返回指定位置的值的引用
-        Iterator &operator-=(ptrdiff_t n)
-        {
-            pos_idx -= n;
-            return *this;
-        }
-
-        /// @brief 随机访问支持
-        /// @param n 随机访问的位置
-        /// @return 返回指定位置的值的引用
         reference operator[](ptrdiff_t n)
         {
             return obj_ptr->operator[](n);
         }
 
-        // 比较运算符
         bool operator==(const Iterator &other) const
         {
             return pos_idx == other.pos_idx;
@@ -355,21 +366,18 @@ public:
         }
 
     private:
-        SimpleProtocolBuffer *obj_ptr{nullptr};
-        index_type pos_idx{0}; // 记录当前位置
+        SDPRingBuffer *obj_ptr{nullptr};
+        index_type pos_idx{0};
     };
 
 private:
-    value_type *__buf{nullptr}; // 缓存区
-    size_type __capacity{2};    // 缓存容量
-    volatile size_type __tail{0};
-    volatile size_type __head{0};
+    value_type *__buf{nullptr};
+    size_type __capacity{2};
+    size_type __tail{0};
+    size_type __head{0};
 
-    size_type __size_end_pos{1}; // 数据总长度-1，__size-1
+    size_type __size_end_pos{1};
 
-    /// @brief 读取当前缓存指针所在位置
-    /// @param pos 需要读取的值
-    /// @return 在缓存中的位置
     inline const size_type __mod(size_type pos) const
     {
         return (pos & __size_end_pos);
@@ -385,27 +393,15 @@ private:
         return __mod(__tail);
     }
 
-    /// @brief 计算为2的平方数
-    /// @param num 需要判读的值
-    /// @return 返回是否成功
-    inline const int __is_power_of_two(size_type num) const
+    inline const bool __is_power_of_two(size_type num) const
     {
-        if (num < 2)
-        {
-            return 0;
-        }
-        return (num & (num - 1)) == 0;
+        return (num > 1) && ((num & (num - 1)) == 0);
     }
 
-    /// @brief 寻找最接近参数的2的平方数
-    /// @param num 需要处理的值
-    /// @return 2的平方数
     inline size_type __roundup_power_of_two(size_type num)
     {
         if (num == 0)
-        {
             return 2;
-        }
         int i = 0;
         for (; num != 0; ++i)
         {
@@ -415,4 +411,4 @@ private:
     }
 };
 
-#endif // __SIMPLE_PROTOCOL_BUFFER__
+#endif // __SDP_RING_BUFFER_H__
