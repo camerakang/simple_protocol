@@ -33,7 +33,10 @@ public:
 
     virtual ~SDPRingBuffer()
     {
-        delete[] __buf;
+        if (__buf)
+        {
+            delete[] __buf;
+        }
     }
 
     /// @brief 重新设置缓冲区大小
@@ -45,7 +48,10 @@ public:
             max_size = __roundup_power_of_two(max_size);
         }
 
-        delete[] __buf;
+        if (__buf)
+        {
+            delete[] __buf;
+        }
         __buf = new value_type[max_size];
         __capacity = max_size;
         __size_end_pos = __capacity - 1;
@@ -113,6 +119,26 @@ public:
 
         __tail += sz;
 
+        return true;
+    }
+
+    /// @brief 向缓存的尾部增加数据
+    /// @param data 数据源地址
+    /// @param sz 数据长度
+    /// @return 是否成功
+    const bool push_back(const value_type *data, size_type sz)
+    {
+        if (sz > remain())
+        {
+            return false;
+        }
+
+        size_type i = std::min(sz, __capacity - __tail_pos());
+
+        std::copy(data, data + i, __buf + __head_pos());
+        std::copy(data + i, data + sz, __buf + __head_pos() + i);
+
+        __tail += sz;
         return true;
     }
 
@@ -217,6 +243,13 @@ public:
         return vec_data;
     }
 
+    /// @brief 从head开始弹出所有数据，不会删除数据
+    /// @return 返回实际弹出的数据长度，如果为0，则表示没有数据可弹出
+    std::vector<value_type> pop_all()
+    {
+        return pop_head(size());
+    }
+
     /// @brief 从head开始读取1个数据，不会删除数据
     /// @param pos 需要读取数据的起始位置
     /// @return 返回读取的数据，如果为空，则表示没有数据可读取
@@ -251,6 +284,52 @@ public:
         return vec_data;
     }
 
+    /// @brief 从head开始读取sz个数据，不会删除数据
+    /// @param data 数据接收地址
+    /// @param start_pos 需要读取数据的起始位置
+    /// @param sz 需要读取的数据长度
+    /// @return 返回读取的数据长度，如果为0，则表示没有数据可读取
+    size_type read(value_type *data, index_type start_pos, size_type sz) const
+    {
+        if (!sz || is_empty())
+        {
+            return 0;
+        }
+
+        if (sz > size() - start_pos)
+        {
+            sz = size() - start_pos;
+        }
+
+        auto tmp_head_pos = __mod(__head + start_pos);
+        size_type i = std::min(sz, __capacity - tmp_head_pos);
+        std::memcpy(data, __buf + tmp_head_pos, i);
+        std::memcpy(data + i, __buf, sz - i);
+        return sz;
+    }
+
+    /// @brief 从head开始读取sz个数据，不会删除数据
+    /// @param data 数据接收地址
+    /// @param sz 需要读取的数据长度
+    /// @return 返回读取的数据长度，如果为0，则表示没有数据可读取
+    size_type read(value_type *data, size_type sz) const
+    {
+        if (!sz || is_empty())
+        {
+            return 0;
+        }
+
+        if (sz > size())
+        {
+            sz = size();
+        }
+
+        size_type i = std::min(sz, __capacity - __head_pos());
+        std::memcpy(data, __buf + __head_pos(), i);
+        std::memcpy(data + i, __buf, sz - i);
+        return sz;
+    }
+
     /// @brief 删除指定的数据
     /// @param sz 数据长度，从head开始计算
     /// @return 删除数据的长度
@@ -262,6 +341,147 @@ public:
         }
         __head += sz;
         return sz;
+    }
+
+    /// @brief 查找指定的元素所在的位置
+    /// @param sep 查找数据地址
+    /// @param seplen 需要查找数据长度
+    /// @param offset 开始位置的偏移量
+    /// @return 开始的位置，-1表示没有查找到
+    inline const int search(const value_type *sep, const size_type seplen, size_type offset) const
+    {
+        if (!sep || size() < seplen + offset)
+        {
+            return -1;
+        }
+
+        size_type sep_pos{0};
+        for (size_type curr_head{__head + offset}, temp_head;
+             curr_head < __tail;
+             ++curr_head)
+        {
+            temp_head = curr_head;
+
+            for (sep_pos = 0; sep_pos < seplen && temp_head < __tail; ++sep_pos)
+            {
+                if (__buf[__mod(temp_head)] != sep[sep_pos])
+                    break;
+                ++temp_head;
+            }
+
+            if (sep_pos == seplen)
+            {
+                return temp_head - __head - seplen; // 转换成从0开始的引用
+            }
+        }
+        return -1;
+    }
+
+    /// @brief 查找指定的元素所在的位置
+    /// @param sep 查找数据列表
+    /// @param offset 开始位置的偏移量
+    /// @return 开始的位置，-1表示没有查找到
+    inline const int search(const std::vector<value_type> &sep, size_type offset) const
+    {
+        return search(sep.data(), sep.size(), offset);
+    }
+
+    /// @brief 查找指定的元素所在的位置
+    /// @param sep 查找数据地址
+    /// @param seplen 需要查找数据长度
+    /// @return 开始的位置，-1表示没有查找到
+    inline const int search(const value_type *sep, const size_type seplen) const
+    {
+        if (!sep || size() < seplen)
+        {
+            return -1;
+        }
+
+        size_type sep_pos{0};
+        for (size_type curr_head{__head}, temp_head;
+             curr_head < __tail;
+             ++curr_head)
+        {
+            temp_head = curr_head;
+
+            for (sep_pos = 0; sep_pos < seplen && temp_head < __tail; ++sep_pos)
+            {
+                if (__buf[__mod(temp_head)] != sep[sep_pos])
+                    break;
+                ++temp_head;
+            }
+
+            if (sep_pos == seplen)
+            {
+                return temp_head - __head - seplen; // 转换成从0开始的引用
+            }
+        }
+        return -1;
+    }
+
+    /// @brief 查找指定的元素所在的位置
+    /// @param sep 查找数据列表
+    /// @param offset 开始位置的偏移量
+    /// @return 开始的位置，-1表示没有查找到
+    inline const int search(const std::vector<value_type> &sep) const
+    {
+        return search(sep.data(), sep.size());
+    }
+
+    /// @brief 查找指定的元素所在的位置，单个数据时
+    /// @param sep 查找数据地址
+    /// @param offset 开始位置的偏移量
+    /// @return 开始的位置，-1表示没有查找到
+    inline const int search(const value_type sep, size_type offset = 0) const
+    {
+        if (size() < 1 + offset)
+        {
+            return -1;
+        }
+        for (size_type curr_head{__head + offset};
+             curr_head < __tail;
+             ++curr_head)
+        {
+            if (__buf[__mod(curr_head)] == sep)
+            {
+                return curr_head - __head; // 转换成从0开始的引用
+            }
+        }
+        return -1;
+    }
+
+    /// @brief 查找指定的元素所在的位置
+    /// @param sep 查找数据列表
+    /// @param offset 开始位置的偏移量
+    /// @return 开始的位置，-1表示没有查找到
+    inline const int search(std::initializer_list<value_type> &&sep, size_type offset = 0) const
+    {
+        auto seplen = sep.size();
+        if (seplen == 0 || size() < seplen + offset)
+        {
+            return -1;
+        }
+
+        size_type sep_pos{0};
+        for (size_type curr_head{__head + offset}, temp_head;
+             curr_head < __tail;
+             ++curr_head)
+        {
+            temp_head = curr_head;
+
+            for (sep_pos = 0; sep_pos < seplen && temp_head < __tail; ++sep_pos)
+            {
+                if (__buf[__mod(temp_head)] != *(sep.begin() + sep_pos))
+                    break;
+                ++temp_head;
+            }
+
+            if (sep_pos == seplen)
+            {
+                return temp_head - __head - seplen; // 转换成从0开始的引用
+            }
+        }
+        return -1;
     }
 
     /// @brief 通过[]来访问元素
