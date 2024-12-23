@@ -25,13 +25,13 @@ class SimpleProtocolTpl : public SimpleProtocolImpl
 {
 private:
     const std::vector<uint8_t> __sync_header;
-    const uint32_t __sync_header_size{__sync_header.size()};                 // 同步头长度
-    const uint32_t __channel_size{_CHANNEL_SIZE > 4 ? 4 : _CHANNEL_SIZE};    // 同步通道长度
-    const uint32_t __data_len_size{_DATA_LEN_SIZE > 4 ? 4 : _DATA_LEN_SIZE}; // 数据长度长度
-    const uint32_t __frame_len_size{__data_len_size};                        // 帧长度长度
+    const uint32_t __sync_header_size{static_cast<uint32_t>(__sync_header.size())}; // 同步头长度
+    const uint32_t __channel_size{_CHANNEL_SIZE > 4 ? 4 : _CHANNEL_SIZE};           // 同步通道长度
+    const uint32_t __data_len_size{_DATA_LEN_SIZE > 4 ? 4 : _DATA_LEN_SIZE};        // 数据长度长度
+    const uint32_t __frame_len_size{__data_len_size};                               // 帧长度长度
 
-    const uint32_t __header_size{__sync_header.size() + __data_len_size + __channel_size}; // 包关长度
-    const uint32_t __crc16_size{_EN_CRC ? 2 : 0};                                          // 校验和长度
+    const uint32_t __header_size{static_cast<uint32_t>(__sync_header.size() + __data_len_size + __channel_size)}; // 包关长度
+    const uint32_t __crc16_size{_EN_CRC ? 2 : 0};                                                                 // 校验和长度
 
     std::vector<uint8_t> __recv_buffer; // 接收数据的缓存
 
@@ -115,7 +115,7 @@ public:
         }
 
         // 3.3 处理长度异常（如果超出理论最大值）
-        if (length > (_MAX_FRAME_LEN - (__sync_header_size + __data_len_size))||
+        if (length > (_MAX_FRAME_LEN - (__sync_header_size + __data_len_size)) ||
             length < __channel_size + __crc16_size)
         {
             return {FrameStatus::LENGTH_ERROR, 0, __reinit_recv_buffer_header()};
@@ -157,7 +157,7 @@ public:
         // 1 添加同步头
         ret.insert(ret.end(), __sync_header.begin(), __sync_header.end());
         // 2 添加长度信息
-        uint32_t length{data_len + __channel_size + __crc16_size};
+        uint32_t length{static_cast<uint32_t>(data_len + __channel_size + __crc16_size)};
         ret.insert(ret.end(), (uint8_t *)&length, (uint8_t *)&length + __frame_len_size);
         // 3 添加通道信息
         ret.insert(ret.end(), (uint8_t *)&channel, (uint8_t *)&channel + __channel_size);
