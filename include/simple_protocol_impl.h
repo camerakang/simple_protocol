@@ -501,7 +501,15 @@ public:
 
     virtual ~SimpleProtocolImpl() = default;
 
-    static uint16_t crc16(const void *buffer, size_t buffer_length)
+    /// @brief 判断本地字节序是否为小端序
+    /// @return true 小端序，false 大端序
+    inline static bool is_little_endian()
+    {
+        const uint16_t endian_type_code = 0xAABB;   // 0xAABB表示本地字节序
+        return (endian_type_code & 0x00FF) == 0xBB; // 低位字节是 0xBB 表示小端
+    }
+
+    static std::array<uint8_t, 2> crc16(const void *buffer, size_t buffer_length)
     {
         static const uint8_t __table_crc_hi[]{
             0x00, 0xC1, 0x81, 0x40, 0x01, 0xC0, 0x80, 0x41, 0x01, 0xC0,
@@ -572,12 +580,12 @@ public:
             crc_lo = __table_crc_lo[i];
         }
 
-        return (crc_hi << 8 | crc_lo);
+        return {crc_lo, crc_hi};
     }
 
-    static uint16_t crc16(const std::vector<uint8_t> &data)
+    static std::array<uint8_t, 2> crc16(const std::vector<uint8_t> &data)
     {
-        return crc16(data.data(), data.size());
+        return std::move(crc16(data.data(), data.size()));
     }
 
 #if __cplusplus >= 201703L
@@ -621,14 +629,14 @@ public:
 
     template <typename _IT_TYPE,
               typename = std::enable_if<is_bidirectional_iterator<_IT_TYPE>::value>>
-    static uint16_t crc16(const _IT_TYPE &begin, const _IT_TYPE &end)
+    static std::array<uint8_t, 2> crc16(const _IT_TYPE &begin, const _IT_TYPE &end)
     {
-        return crc16(&*begin, end - begin);
+        return std::move(crc16(&*begin, end - begin));
     }
 #else
-    static uint16_t crc16(const std::vector<uint8_t>::iterator &begin, const std::vector<uint8_t>::iterator &end)
+    static std::array<uint8_t, 2> crc16(const std::vector<uint8_t>::iterator &begin, const std::vector<uint8_t>::iterator &end)
     {
-        return crc16(&*begin, end - begin);
+        return std::move(crc16(&*begin, end - begin));
     }
 #endif
 };

@@ -98,9 +98,13 @@ const SimpleProtocol::frame_t SimpleProtocol::parse()
     // 5 计算CRC
     if (__en_crc)
     {
-        uint16_t crc{crc16(&__recv_buffer[__sync_header_size], __frame_len_size + __channel_size + data_len)};
-        uint16_t received_crc{0};
-        memcpy(&received_crc, &__recv_buffer[__sync_header_size + __frame_len_size + __channel_size + data_len], __crc16_size);
+        auto crc{crc16(&__recv_buffer[__sync_header_size], __frame_len_size + __channel_size + data_len)};
+        std::array<uint8_t, 2> received_crc{0};
+        // memcpy(&received_crc, &__recv_buffer[__sync_header_size + __frame_len_size + __channel_size + data_len], __crc16_size);
+        std::copy(&__recv_buffer[__sync_header_size + __frame_len_size + __channel_size + data_len],
+            &__recv_buffer[__sync_header_size + __frame_len_size + __channel_size + data_len + __crc16_size],
+            received_crc.begin());
+
         if (crc != received_crc) // 检查CRC
         {
             return {FrameStatus::CRC_ERROR, 0, __reinit_recv_buffer_header()};
@@ -130,7 +134,7 @@ const std::vector<uint8_t> SimpleProtocol::pack(const void *data, const size_t d
     if (__en_crc)
     {
         auto crc{crc16(ret.begin() + __sync_header_size, ret.end())};
-        ret.insert(ret.end(), (uint8_t *)&crc, (uint8_t *)&crc + __crc16_size);
+        ret.insert(ret.end(), crc.begin(), crc.end());
     }
     return ret;
 }
